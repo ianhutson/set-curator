@@ -1,57 +1,141 @@
-SetCurator 1.0.0 for WoW Forever (Classic+)
-============================================
+<div align="center">
 
-SetCurator builds your best gear set for each spec from the gear you own (equipped, bags and bank).
-It marks what to sell, picks quest rewards, gives you one-click set buttons and moves set gear between
-your bags and bank.
+# ⚔️ SetCurator
 
-Every class has sets:
-  Warrior  Fury, Fury Tank, Protection, Arms PvE, Arms PvP, Farming
-  Priest   Shadow Raid, Shadow Dungeon, Shadow PvP, Healing PvE, Healing PvP
-  Mage     Arcane, Fire, Frost (PvE and PvP each)
-  Warlock  Affliction, Demonology, Destruction (PvE and PvP each)
-  Rogue    Combat, Assassination, Subtlety (PvE and PvP each)
-  Hunter   Beast Mastery, Marksmanship, Survival (PvE and PvP each)
-  Druid    Balance, Feral Cat, Feral Bear, Restoration, Balance PvP, Feral PvP, Restoration PvP
-  Shaman   Elemental, Enhancement, Restoration (PvE and PvP each)
-  Paladin  Holy, Protection, Retribution (PvE and PvP each)
+**Your best gear for every spec, picked from what's already in your bags and bank.**
 
-Weight sources (pick one per set in the editor):
-  Timesaver      timesaver.gg Forever stat pages, level 60 (PvE default)
-  Naowh sims     naowh.gg/forever/stat-weights, simulated per spec
-  ForeverDB PvP  foreverdb.net PvP weights (PvP default)
-  Method         method.gg (Feral Bear)
-Percent stats (hit, crit, haste, expertise, dodge, parry, block) are weighted per 1%.
-Hit targets: 17% spell hit and 8% melee/ranged hit for raid bosses, 4% spell and 5% melee for PvP.
+A gear-set optimizer for **WoW Forever** (Classic+) · Interface 16001 · v1.0.0
 
-Trinkets mode (on by default, /sc trinkets off to turn it off): in DPS and tank sets, a trinket that
-MythicSim has simulated counts as its simulated DPS gain, turned into attack power, ranged attack
-power or spell damage. Trinkets without a sim, and every trinket in healer and PvP sets, count for
-their tooltip stats.
+[GitHub](https://github.com/ianhutson/set-curator) · [Report a bug](https://github.com/ianhutson/set-curator/issues) · [Releases](https://github.com/ianhutson/set-curator/releases)
 
-The editor (/sc edit, or "Edit weights" in the window):
-  - switch the set's weight source; hover the button for the source links
-  - change any weight; your edits are shown in orange and "Undo my edits" removes them
-  - hit target, hit from talents, expertise target
-  - "New set from this" makes your own set (any name), copied from the one shown; your sets can be
-    renamed, deleted and given their own weapon choice
+</div>
 
-Commands
-  /sc                 open the window
-  /sc edit [set]      the weights editor
-  /sc source <set> [id]   show or switch a set's weight source
-  /sc newset <name> [from <set>]   your own set;  /sc delset <set>
-  /sc trinkets on|off trinkets mode
-  /sc equip <set>     put a set on
-  /sc bar             set buttons (lock, unlock, reset, hide <set>, show <set>)
-  /sc bank            at the bank: move set gear where each set is kept
-  /sc why [item]      how an item was read and valued
-  /sc keep / unkeep [item]   never mark it SELL
-  /sc pin <set> [item] / unpin
-  /sc weights <set> [stat value]  /sc target <set> <hit|expertise> <value>
-  /sc base hit <value> | base reset
-  /sc off <set> / on <set>
-  /sc help            everything else
+---
 
-The banking window opens on the right side of the screen when you open your bank. Drag it anywhere
-and it stays there.
+## ✨ What it does
+
+SetCurator reads every piece of gear you own (equipped, bags and bank) and works out the best set for each of your specs, using published stat weights from the Forever theorycrafting sites.
+
+| | |
+|---|---|
+| 🛡️ **Best-in-bag sets** | One optimized set per spec, with hit and expertise caps handled properly |
+| ⚖️ **Real stat weights** | Timesaver, Naowh sims, ForeverDB and Method, switchable per set |
+| ✏️ **Weights editor** | Change any weight, target or source, or make your own named sets |
+| 💎 **Trinkets mode** | Ranks trinkets by MythicSim's simulated DPS gain (toggle on/off) |
+| 💰 **Sell list** | Marks gear that's in no set as SELL, and never marks set pieces, pins or wishlist items |
+| 🎁 **Quest rewards** | Highlights the reward that upgrades a set |
+| 🔘 **Set bar** | One-click buttons to put each set on |
+| 🏦 **Banking** | Choose which sets you carry; at the bank, one click moves everything where it belongs |
+
+---
+
+## 🧙 Classes and sets
+
+| Class | Sets |
+|---|---|
+| **Warrior** | Fury · Fury Tank · Protection · Arms PvE · Arms PvP · Farming |
+| **Priest** | Shadow Raid · Shadow Dungeon · Shadow PvP · Healing PvE · Healing PvP |
+| **Mage** | Arcane · Fire · Frost, in PvE and PvP |
+| **Warlock** | Affliction · Demonology · Destruction, in PvE and PvP |
+| **Rogue** | Combat · Assassination · Subtlety, in PvE and PvP |
+| **Hunter** | Beast Mastery · Marksmanship · Survival, in PvE and PvP |
+| **Druid** | Balance · Feral Cat · Feral Bear · Restoration · Balance PvP · Feral PvP · Restoration PvP |
+| **Shaman** | Elemental · Enhancement · Restoration, in PvE and PvP |
+| **Paladin** | Holy · Protection · Retribution, in PvE and PvP |
+
+**Hit targets:** 17% spell and 8% melee/ranged against raid bosses, 6% spell in Shadow Dungeon, and 4% spell and 5% melee in PvP.
+
+---
+
+## ✏️ The editor
+
+Open it with **`/sc edit`** or the **Edit weights** button in the main window.
+
+- **Source:** switch between the weight sources for the set (hover to see the links)
+- **Weights:** every stat is editable; your edits show in orange, and **Undo my edits** resets them
+- **Targets:** hit target, hit from talents and expertise target
+- **Your own sets:** **New set from this** copies the set you're viewing under any name you like. You can rename it, delete it or give it its own weapon setup.
+
+> Percent stats (hit, crit, haste, expertise, dodge, parry and block) are weighted **per 1%**. Everything else is weighted per point.
+
+---
+
+## 💎 Trinkets mode
+
+Toggle it with the **Trinket sims** checkbox or **`/sc trinkets on|off`**.
+
+When it's on, every trinket that MythicSim has simulated for your spec counts as its simulated DPS gain instead of its tooltip stats, so proc and on-use trinkets are ranked properly. Trinkets without a sim, and all trinkets in healer and PvP sets, use their tooltip stats.
+
+---
+
+## 📦 Install
+
+**CurseForge app:** search for *SetCurator* and install the Forever version.
+
+**Manual:** download the latest zip from [Releases](https://github.com/ianhutson/set-curator/releases) and extract the `SetCurator` folder into:
+
+```
+World of Warcraft\_forever_\Interface\AddOns\
+```
+
+Then restart the game, or type `/reload` if it was already running.
+
+---
+
+## ⌨️ Commands
+
+| Command | What it does |
+|---|---|
+| `/sc` | Open the window |
+| `/sc edit [set]` | Weights editor |
+| `/sc source <set> [id]` | Show or switch a set's weight source |
+| `/sc newset <name> [from <set>]` | Make your own set |
+| `/sc delset <set>` | Delete one of your sets |
+| `/sc trinkets on\|off` | Trinkets mode |
+| `/sc equip <set>` | Put a set on from your bags |
+| `/sc bar` | Set buttons: `lock` · `unlock` · `reset` · `hide <set>` · `show <set>` |
+| `/sc bank` | At the bank, move set gear where it belongs |
+| `/sc why [item]` | How an item was read and what it lost to |
+| `/sc keep [item]` / `unkeep` | Never mark it SELL |
+| `/sc pin <set> [item]` / `unpin` | Force an item into a set |
+| `/sc weights <set> [stat value]` | Show or change weights from chat |
+| `/sc target <set> <hit\|expertise> <value>` | Move a target |
+| `/sc base hit <value>` / `base reset` | Override your base hit |
+| `/sc off <set>` / `on <set>` | Turn a set off or on |
+| `/sc help` | Everything else |
+
+---
+
+## 📚 Sources
+
+| Source | Used for |
+|---|---|
+| [Timesaver](https://timesaver.gg) | PvE stat weights at level 60 (default) |
+| [Naowh](https://naowh.gg/forever/stat-weights) | Simulated stat weights (alternative) |
+| [ForeverDB](https://foreverdb.net) | PvP stat weights |
+| [Method](https://www.method.gg) | Feral Bear weights |
+| [MythicSim](https://mythicsim.com/wow-forever/best-trinkets) | Trinket rankings |
+| [SwingTimer](https://swingtimer.com) | DPS-per-stat values for the trinket conversion |
+
+SetCurator isn't affiliated with any of these sites. The numbers are their December 2026 Forever data.
+
+---
+
+## 📝 Changelog
+
+### 1.0.0
+- All nine classes, with 54 default sets
+- Weight sources per set: Timesaver, Naowh sims, ForeverDB PvP, Method
+- Weights editor window, and your own sets with custom names
+- Trinkets mode, using MythicSim sims (toggle)
+- Tooltips now read spell school damage, ranged attack power and haste
+- The banking window opens on the right side of the screen
+- Window tabs wrap when a class has many sets
+
+---
+
+<div align="center">
+
+Made by **Yan Hut** · Found a bug or a wrong pick? [Open an issue](https://github.com/ianhutson/set-curator/issues) and include the output of `/sc why [item]`.
+
+</div>
