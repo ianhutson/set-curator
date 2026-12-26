@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: SetCurator
+## Notes: Builds your best gear sets for every class from the gear you own, with editable stat weights from Timesaver, Naowh sims and ForeverDB, sim-ranked trinkets and your own sets. Also picks quest rewards, marks what to sell and banks your sets.
+## Author: Yan Hut
+## Version: @project-version@
+## X-Curse-Project-ID: 123456
+## SavedVariables: SetCuratorDB
+## SavedVariablesPerCharacter: SetCuratorCharDB
+
+Logic.lua
+Classes\Warrior.lua
+Classes\WarriorWishlist.lua
+Classes\Priest.lua
+Classes\Mage.lua
+Classes\Warlock.lua
+Classes\Rogue.lua
+Classes\Hunter.lua
+Classes\Druid.lua
+Classes\Shaman.lua
+Classes\Paladin.lua
+Classes\Extra.lua
+Core.lua
+UI.lua
+Editor.lua
