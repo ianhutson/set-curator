@@ -3,7 +3,7 @@
 ## Notes: Builds your best gear sets for every class from the gear you own, with editable stat weights from Timesaver, Naowh sims and ForeverDB, sim-ranked trinkets and your own sets. Also picks quest rewards, marks what to sell and banks your sets.
 ## Author: Yan Hut
 ## Version: @project-version@
-## X-Curse-Project-ID: 123456
+## X-Curse-Project-ID: 1907306
 ## SavedVariables: SetCuratorDB
 ## SavedVariablesPerCharacter: SetCuratorCharDB
 
