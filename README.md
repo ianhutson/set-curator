@@ -123,6 +123,10 @@ SetCurator isn't affiliated with any of these sites. The numbers are their Decem
 
 ## 📝 Changelog
 
+### 1.0.1
+- Right-click the set bar's handle for a new **Settings** button that opens the sets and weights editor
+- Fixed: a number typed in the editor could be saved to the wrong set if you switched sets without pressing Enter
+
 ### 1.0.0
 - All nine classes, with 54 default sets
 - Weight sources per set: Timesaver, Naowh sims, ForeverDB PvP, Method

@@ -856,7 +856,7 @@ local function MakeBar()
     grip:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("SetCurator sets")
-        GameTooltip:AddLine("Drag to move. Right-click to choose which sets have a button.", 1, 1, 1, true)
+        GameTooltip:AddLine("Drag to move. Right-click for settings and to choose which sets have a button.", 1, 1, 1, true)
         GameTooltip:AddLine("/sc bar lock hides this grip.", 1, 1, 1, true)
         GameTooltip:AddLine("/sc bar hides the bar, /sc bar reset re-centers it.", 1, 1, 1, true)
         GameTooltip:Show()
@@ -867,7 +867,7 @@ local function MakeBar()
     -- Right-click the grip: a small list of the sets, each with a tick for "has a button here".
     -- It is a plain frame of its own, so it doesn't depend on any dropdown menu system.
     local menu = CreateFrame("Frame", "SetCuratorBarMenu", UIParent, "BasicFrameTemplateWithInset")
-    menu:SetSize(210, 58 + 24 * #SC.class.sets)
+    menu:SetSize(210, 58 + 24 * #SC.class.sets + 30)
     menu:SetFrameStrata("DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
@@ -893,6 +893,15 @@ local function MakeBar()
         end)
         menu.checks[i] = c
     end
+    -- 1.0.1: opens the sets window (weights, sources, targets, your own sets) on the set you last put on
+    menu.settings = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    menu.settings:SetSize(180, 22)
+    menu.settings:SetPoint("BOTTOM", 0, 12)
+    menu.settings:SetText("Settings")
+    menu.settings:SetScript("OnClick", function()
+        menu:Hide()
+        if SC.OpenEditor then SC.OpenEditor(SC.char.lastSet) end
+    end)
     function SC.ToggleBarMenu()
         if menu:IsShown() then menu:Hide(); return end
         for _, c in ipairs(menu.checks) do

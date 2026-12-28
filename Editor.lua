@@ -97,7 +97,22 @@ end
 
 local Refresh
 
+-- 1.0.1: finish the box being typed in while its own set is still the one shown. Clicking a button
+-- doesn't take focus from an edit box, so changing set first would save the number to the wrong set.
+local function Leave()
+    for _, box in ipairs(E.boxes) do if box:HasFocus() then box:ClearFocus() end end
+    for _, box in ipairs({ E.hitT, E.expT, E.talent }) do if box:HasFocus() then box:ClearFocus() end end
+end
+
+-- Fill a box, remembering the text so that leaving it unchanged saves nothing.
+local function Show(box, text)
+    if box:HasFocus() then return end
+    box.shown = text
+    box:SetText(text)
+end
+
 local function Commit(box)
+    if box:GetText() == box.shown then return end
     local set = SetByKey(E.key)
     if not set then return end
     local v = tonumber(box:GetText())
@@ -111,6 +126,7 @@ local function Commit(box)
 end
 
 local function CommitTarget(box)
+    if box:GetText() == box.shown then return end
     local set = SetByKey(E.key)
     if not set then return end
     local txt = box:GetText()
@@ -155,6 +171,7 @@ local function Make()
     E.title = E:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     E.title:SetPoint("TOP", 0, -34)
     local function step(d)
+        Leave()
         local sets = SC.class.sets
         local i = 1
         for k, s in ipairs(sets) do if s.key == E.key then i = k end end
@@ -170,6 +187,7 @@ local function Make()
     E.source:SetSize(260, 22)
     E.source:SetPoint("TOPLEFT", 14, -60)
     E.source:SetScript("OnClick", function()
+        Leave()
         local set = SetByKey(E.key)
         local list = set and set.sources or {}
         if #list < 2 then return end
@@ -197,6 +215,7 @@ local function Make()
     E.reset:SetPoint("LEFT", E.source, "RIGHT", 8, 0)
     E.reset:SetText("Undo my edits")
     E.reset:SetScript("OnClick", function()
+        Leave()
         local set = SetByKey(E.key)
         if not set then return end
         SC.db.weights[set.key], SC.db.targets[set.key], SC.db.baseMinOver[set.key] = nil, nil, nil
@@ -276,6 +295,7 @@ local function Make()
     E.new:SetPoint("BOTTOMLEFT", 12, 40)
     E.new:SetText("New set from this")
     E.new:SetScript("OnClick", function()
+        Leave()
         local set = SetByKey(E.key)
         AskName("Name your new set", (set and set.name or "My set") .. " copy", function(name)
             local key, err = SC.NewSet(name, set)
@@ -300,6 +320,7 @@ local function Make()
     E.delete:SetPoint("LEFT", E.rename, "RIGHT", 6, 0)
     E.delete:SetText("Delete")
     E.delete:SetScript("OnClick", function(self)
+        Leave()
         local set = SetByKey(E.key)
         if not (set and set.custom) then return end
         if not self.armed then self.armed = true; self:SetText("Sure?"); return end
@@ -341,16 +362,16 @@ Refresh = function()
     E.note:SetText(table.concat(notes, "\n"))
     local w, over = SC.Weights(set), SC.db.weights[set.key] or {}
     for _, box in ipairs(E.boxes) do
-        if not box:HasFocus() then box:SetText(Num(w[box.stat])) end
+        Show(box, Num(w[box.stat]))
         local edited = over[box.stat] ~= nil
         box.label:SetTextColor(edited and 1 or 0.85, edited and 0.6 or 0.85, edited and 0.2 or 0.85)
     end
     local model = SC.SetModel(set)
     local hitSeg = model.caps and model.caps.hit and model.caps.hit[1]
     local expSeg = model.caps and model.caps.expertise and model.caps.expertise[1]
-    if not E.hitT:HasFocus() then E.hitT:SetText(hitSeg and hitSeg.to and Num(hitSeg.to) or "") end
-    if not E.expT:HasFocus() then E.expT:SetText(expSeg and expSeg.to and Num(expSeg.to) or "") end
-    if not E.talent:HasFocus() then E.talent:SetText(set.baseMin and set.baseMin.hit and Num(set.baseMin.hit) or "") end
+    Show(E.hitT, hitSeg and hitSeg.to and Num(hitSeg.to) or "")
+    Show(E.expT, expSeg and expSeg.to and Num(expSeg.to) or "")
+    Show(E.talent, set.baseMin and set.baseMin.hit and Num(set.baseMin.hit) or "")
     -- priority, highest weight first (per point; % stats are per 1%)
     local list = {}
     for k, v in pairs(w) do if v and v > 0 and LABEL[k] then list[#list + 1] = { k, v } end end
@@ -377,7 +398,7 @@ SC.RefreshEditor = function() if Refresh then Refresh() end end
 
 function SC.OpenEditor(key)
     if not SC.active then return end
-    if not E then Make() end
+    if not E then Make() else Leave() end
     E.key = key or E.key or SC.class.sets[1].key
     E:Show()
     Refresh()
