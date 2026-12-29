@@ -39,6 +39,7 @@ local function InitDB()
     db.custom = db.custom or {}     -- 1.0.0: [CLASS] = { { key, name, from, weapons, ... }, ... } your own sets
     db.baseMinOver = db.baseMinOver or {}   -- 1.0.0: [setKey][stat] = hit from talents, set in the editor
     if db.trinketSims == nil then db.trinketSims = true end   -- 1.0.0: trinkets mode
+    db.remind = db.remind or {}     -- 1.1.0: dungeon item reminders: off, dawn = false, ony = false
     if db.alerts == nil then db.alerts = true end
     if db.badges == nil then db.badges = true end
     SetCuratorCharDB = SetCuratorCharDB or {}
@@ -1021,7 +1022,8 @@ function SC.MarkSell()
             and (r.done or not SC.computing)   -- not judged yet: the sets are still being worked out
             and d.equipLoc ~= "INVTYPE_TRINKET" and r.where ~= "equip"
             and not r.sets and not r.backup
-            and not r.later and not keep[d.id] and not SC.WishFor(d.name) then
+            and not r.later and not keep[d.id] and d.id ~= 16309   -- Drakefire Amulet: the key to Onyxia's Lair
+            and not SC.WishFor(d.name) then
             if r.where == "acct" then r.sell = "acct"
             elseif (d.sellPrice or 0) > 0 then r.sell = "vendor"
             else r.sell = "junk" end
@@ -1785,6 +1787,7 @@ local HELP = {
     "/sc why [item]  how SetCurator reads an item and what it picked over it (shift-click it in, or hover it)",
     "/sc keep [item] / unkeep [item]  never mark it SELL (shift-click it in, or hover it)",
     "/sc pin <set> [item] / unpin  force an item into a set",
+    "/sc remind on|off | dawn on|off | ony on|off  dungeon reminders;  /sc remind test strat|ony|other  try them",
     "/sc edit [set]  the weights editor: source, every weight, hit targets, your own sets",
     "/sc source <set> [id]  which weight source a set uses (Timesaver, Naowh sims, ForeverDB PvP...)",
     "/sc newset <name> [from <set>]  a set of your own, copied from a set;  /sc delset <set>",
@@ -1972,6 +1975,8 @@ SlashCmdList.SETCURATOR = function(msg)
     elseif cmd == "bar" then
         local cfg = SC.BarCommand(rest:lower())
         Print("set buttons " .. (cfg.shown and "shown" or "hidden") .. (cfg.locked and ", locked." or ". Drag the grey grip to move them; /sc bar lock when placed."))
+    elseif cmd == "remind" then
+        SC.RemindCommand(rest)
     elseif cmd == "edit" then
         local set = rest ~= "" and SetFromArg(rest) or nil
         if rest ~= "" and not set then Print("which set? " .. SetKeys()); return end

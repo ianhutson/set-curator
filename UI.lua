@@ -867,7 +867,7 @@ local function MakeBar()
     -- Right-click the grip: a small list of the sets, each with a tick for "has a button here".
     -- It is a plain frame of its own, so it doesn't depend on any dropdown menu system.
     local menu = CreateFrame("Frame", "SetCuratorBarMenu", UIParent, "BasicFrameTemplateWithInset")
-    menu:SetSize(210, 58 + 24 * #SC.class.sets + 30)
+    menu:SetSize(210, 58 + 24 * #SC.class.sets + 56)
     menu:SetFrameStrata("DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
@@ -902,6 +902,18 @@ local function MakeBar()
         menu:Hide()
         if SC.OpenEditor then SC.OpenEditor(SC.char.lastSet) end
     end)
+    -- 1.1.0: the dungeon item reminders, on or off
+    local rc = CreateFrame("CheckButton", nil, menu, "UICheckButtonTemplate")
+    rc:SetSize(24, 24)
+    rc:SetPoint("BOTTOMLEFT", 12, 38)
+    local rl = rc.Text or rc.text
+    if type(rl) ~= "table" or not rl.SetText then
+        rl = rc:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        rl:SetPoint("LEFT", rc, "RIGHT", 2, 0)
+    end
+    rl:SetText("Dungeon reminders")
+    rc:SetScript("OnClick", function(self) SC.RemindCommand(self:GetChecked() and "on" or "off") end)
+    menu:HookScript("OnShow", function() rc:SetChecked(not SC.db.remind.off) end)
     function SC.ToggleBarMenu()
         if menu:IsShown() then menu:Hide(); return end
         for _, c in ipairs(menu.checks) do
@@ -1022,4 +1034,277 @@ function SC.RebuildUI()
         for i, t in ipairs(TABS) do if t.key == tab then W.tab, W.tabIndex = t.key, i end end
         W:Show()
     end
+end
+
+----------------------------------------------------------------------------------------------------
+-- 1.1.0: dungeon item reminders. The Argent Dawn trinket belongs in Stratholme, Scholomance and
+-- Naxxramas, the Drakefire Amulet in Onyxia's Lair. On entering an instance with the wrong one on (or
+-- the right one still in your bags) a small window offers the swap; one click makes it. Swapping back
+-- uses the trinket or neck the current set would wear. Nothing changes without a click, and gear is
+-- never touched in combat. The window is a frame of its own.
+----------------------------------------------------------------------------------------------------
+local REM = {
+    dawn = { ids = { [12846] = true, [13209] = true, [19812] = true },
+             names = { ["argent dawn commission"] = true, ["seal of the dawn"] = true, ["rune of the dawn"] = true },
+             zones = { [329] = true, [289] = true, [533] = true, ["stratholme"] = true, ["scholomance"] = true, ["naxxramas"] = true },
+             label = "Argent Dawn trinket", invs = { 13, 14 } },
+    ony = { ids = { [16309] = true }, names = { ["drakefire amulet"] = true },
+            zones = { [249] = true, ["onyxia's lair"] = true }, label = "Drakefire Amulet", invs = { 2 } },
+}
+local RemWin, remSkip, remQueued, remTest
+
+local function RemIs(kind, link)
+    if not link then return false end
+    local id, name = tonumber(link:match("item:(%d+)")), link:match("%[(.-)%]")
+    return (id and REM[kind].ids[id]) or (name and REM[kind].names[name:lower()]) or false
+end
+
+-- "dawn", "ony", "other" (any other instance or battleground), or nil out in the world
+local function RemZone()
+    if remTest then return remTest end
+    if not IsInInstance() then return nil end
+    local name, _, _, _, _, _, _, id = GetInstanceInfo()
+    for kind, k in pairs(REM) do
+        if k.zones[id or 0] or k.zones[(name or ""):lower()] then return kind end
+    end
+    return "other"
+end
+
+local function RemBags(test)
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local link = C_Container.GetContainerItemLink(bag, slot)
+            if link and test(link) then return link, bag, slot end
+        end
+    end
+end
+
+local function RemSet()
+    for _, s in ipairs(SC.class.sets) do if s.key == SC.char.lastSet then return s end end
+    for _, s in ipairs(SC.class.sets) do if SC.Enabled(s) then return s end end
+end
+
+local function RemWorn(kind)
+    for _, inv in ipairs(REM[kind].invs) do
+        if RemIs(kind, GetInventoryItemLink("player", inv)) then return inv end
+    end
+end
+
+-- What the current set would wear in those slots from what you carry, without the special items.
+local function RemPicks(kind)
+    local raw = RemSet()
+    if not raw then return {} end
+    local L, carried = ns.Logic, {}
+    for _, r in ipairs(SC.pool or {}) do
+        if (r.where == "equip" or r.where == "bag") and not RemIs("dawn", r.link) and not RemIs("ony", r.link) then
+            carried[#carried + 1] = r
+        end
+    end
+    local res = L.Optimize(SC.SetModel(raw), SC.Weights(raw), carried, SC.ctx, SC.Opts())
+    if kind == "ony" then return { res.slots.NECK } end
+    local t = {}
+    if res.slots.TRINKET1 then t[#t + 1] = res.slots.TRINKET1 end
+    if res.slots.TRINKET2 then t[#t + 1] = res.slots.TRINKET2 end
+    return t
+end
+
+-- The slot a special item goes in: an empty one, else the worn trinket worth less to the set.
+local function RemSlotFor(kind)
+    local invs = REM[kind].invs
+    if #invs == 1 then return invs[1] end
+    local raw, worst, low = RemSet(), invs[#invs], nil
+    for _, inv in ipairs(invs) do
+        local link = GetInventoryItemLink("player", inv)
+        if not link then return inv end
+        for _, r in ipairs(SC.pool or {}) do
+            if raw and r.where == "equip" and r.inv == inv then
+                local v = ns.Logic.Optimize(SC.SetModel(raw), SC.Weights(raw), { r }, SC.ctx, { noSets = true }).total or 0
+                if not low or v < low then low, worst = v, inv end
+            end
+        end
+    end
+    return worst
+end
+
+local function RemSwapBack(kind, inv)
+    local out = SC.char.remindOut and SC.char.remindOut[inv]
+    local function free(link)   -- in the bags, so it can go on
+        return RemBags(function(l) return l == link end)
+    end
+    if out and out.set == SC.char.lastSet and free(out.link) then return out.link end
+    for _, r in ipairs(RemPicks(kind)) do if free(r.link) then return r.link end end
+end
+
+-- The swaps this place calls for: { link, inv, why }
+local function RemActions()
+    local zone, list = RemZone(), {}
+    if not zone then return list end
+    for _, kind in ipairs({ "dawn", "ony" }) do
+        if SC.db.remind[kind] ~= false then
+            local worn = RemWorn(kind)
+            if zone == kind and not worn then
+                local link = RemBags(function(l) return RemIs(kind, l) end)
+                if link then list[#list + 1] = { link = link, inv = RemSlotFor(kind), special = true, why = "not equipped" } end
+            elseif zone ~= kind and worn then
+                local link, best = GetInventoryItemLink("player", worn), SC.best[SC.char.lastSet or ""]
+                local wanted = false   -- the set itself picked it: leave it on
+                for _, r in pairs(best and best.slots or {}) do if r.link == link then wanted = true end end
+                local back = not wanted and RemSwapBack(kind, worn)
+                if back then list[#list + 1] = { link = back, inv = worn, why = REM[kind].label .. " is still on" } end
+            end
+        end
+    end
+    return list
+end
+
+local RemCheck
+local function RemPutOn(list)
+    if InCombatLockdown() then SC.Print("can't change gear in combat. The reminder stays up."); return end
+    if CursorHasItem() then ClearCursor() end
+    local i = 0
+    local function step()
+        i = i + 1
+        local a = list[i]
+        if not a or InCombatLockdown() then C_Timer.After(0.6, function() RemCheck(true) end); return end
+        local _, bag, slot = RemBags(function(l) return l == a.link end)
+        if bag then
+            local old = GetInventoryItemLink("player", a.inv)
+            C_Container.PickupContainerItem(bag, slot)
+            PickupInventoryItem(a.inv)
+            if CursorHasItem() then ClearCursor() end
+            SC.char.remindOut = SC.char.remindOut or {}
+            SC.char.remindOut[a.inv] = a.special and old and { link = old, set = SC.char.lastSet } or nil
+        end
+        C_Timer.After(0.3, step)
+    end
+    step()
+end
+
+local function MakeRemWin()
+    RemWin = CreateFrame("Frame", "SetCuratorReminder", UIParent, "BasicFrameTemplateWithInset")
+    RemWin:SetSize(330, 150)
+    RemWin:SetFrameStrata("HIGH")
+    RemWin:SetClampedToScreen(true)
+    RemWin:SetMovable(true)
+    RemWin:EnableMouse(true)
+    RemWin:RegisterForDrag("LeftButton")
+    RemWin:SetScript("OnDragStart", RemWin.StartMoving)
+    RemWin:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, rel, x, y = self:GetPoint(1)
+        SC.char.remindWin = { point = point, rel = rel, x = x, y = y }
+    end)
+    local p = SC.char.remindWin
+    if p then RemWin:SetPoint(p.point, UIParent, p.rel, p.x, p.y) else RemWin:SetPoint("TOP", UIParent, "TOP", 0, -190) end
+    if RemWin.TitleText then RemWin.TitleText:SetText("SetCurator: wrong gear for this place") end
+    RemWin.rows = {}
+    for i = 1, 2 do
+        local b = CreateFrame("Button", nil, RemWin)
+        b:SetSize(300, 32)
+        b:SetPoint("TOPLEFT", 16, -30 - (i - 1) * 36)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(30, 30)
+        b.icon:SetPoint("LEFT")
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+        b.text:SetWidth(258)
+        b.text:SetJustifyH("LEFT")
+        b:SetScript("OnEnter", function(self)
+            if not self.link then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetHyperlink(self.link)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        RemWin.rows[i] = b
+    end
+    RemWin.go = CreateFrame("Button", nil, RemWin, "UIPanelButtonTemplate")
+    RemWin.go:SetSize(180, 26)
+    RemWin.go:SetPoint("BOTTOMLEFT", 14, 12)
+    RemWin.go:SetScript("OnClick", function() RemPutOn(RemWin.list or {}) end)
+    RemWin.no = CreateFrame("Button", nil, RemWin, "UIPanelButtonTemplate")
+    RemWin.no:SetSize(110, 26)
+    RemWin.no:SetPoint("BOTTOMRIGHT", -14, 12)
+    RemWin.no:SetText("Not now")
+    local function dismiss() remSkip, remTest = true, nil; RemWin:Hide() end
+    RemWin.no:SetScript("OnClick", dismiss)
+    if RemWin.CloseButton then RemWin.CloseButton:SetScript("OnClick", dismiss) end
+    RemWin:Hide()
+end
+
+RemCheck = function(after)
+    if not SC.active or SC.db.remind.off then if RemWin then RemWin:Hide() end; return end
+    if InCombatLockdown() or remSkip then return end
+    local ok, list = pcall(RemActions)
+    if not ok then SC.remindErr = tostring(list); return end
+    if #list == 0 then
+        remTest = nil
+        if RemWin then RemWin:Hide() end
+        return
+    end
+    if not RemWin then MakeRemWin() end
+    if after == true and RemWin:IsShown() then SC.Print("that swap didn't go through; click again or swap it by hand.") end
+    RemWin.list = list
+    for i, row in ipairs(RemWin.rows) do
+        local a = list[i]
+        row:SetShown(a and true or false)
+        if a then
+            row.link = a.link
+            row.icon:SetTexture(C_Item.GetItemIconByID(a.link) or 134400)
+            row.text:SetText("Equip " .. a.link .. "\n|cffaaaaaa" .. (a.special and "it's in your bags, " or "") .. a.why .. "|r")
+        end
+    end
+    RemWin:SetHeight(#list > 1 and 150 or 114)
+    RemWin.go:SetText(#list > 1 and "Equip both" or "Equip it")
+    if not RemWin:IsShown() then
+        RemWin:Show()
+        if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then PlaySound(SOUNDKIT.RAID_WARNING) end
+    end
+end
+
+local RemSoon
+RemSoon = function(delay)
+    if remQueued then return end
+    remQueued = true
+    C_Timer.After(delay, function()
+        remQueued = false
+        if SC.active and (#(SC.pool or {}) == 0 or not SC.ctx) then RemSoon(2) return end   -- gear not read yet (just logged in)
+        RemCheck()
+    end)
+end
+
+local remEv = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do remEv:RegisterEvent(e) end
+remEv:SetScript("OnEvent", function(_, event)
+    if not SC.active then return end
+    if event == "PLAYER_ENTERING_WORLD" then
+        remSkip, remTest = false, nil
+        if RemWin then RemWin:Hide() end
+        RemSoon(2)
+    elseif RemZone() then
+        RemSoon(1.5)   -- putting on a set takes the trinket off again, so look once it has settled
+    end
+end)
+
+-- /sc remind [on|off | dawn on|off | ony on|off | test strat|ony|other]
+function SC.RemindCommand(rest)
+    local a, b = rest:lower():match("^(%S*)%s*(%S*)$")
+    local cfg = SC.db.remind
+    if a == "test" then
+        local z = ({ strat = "dawn", scholo = "dawn", dawn = "dawn", ony = "ony", other = "other" })[b]
+        if not z then SC.Print("/sc remind test strat | ony | other"); return end
+        remSkip, remTest = false, z
+        SC.remindErr = nil
+        RemCheck()
+        if SC.remindErr then SC.Print("reminder error: " .. SC.remindErr)
+        elseif not (RemWin and RemWin:IsShown()) then SC.Print("nothing to swap there with what you're wearing and carrying.") end
+        return
+    elseif REM[a] and (b == "on" or b == "off") then
+        cfg[a] = b == "on"
+    elseif a == "on" or a == "off" then
+        cfg.off = a == "off" or nil
+    end
+    SC.Print(("dungeon reminders %s; Argent Dawn trinket %s, Onyxia neck %s."):format(cfg.off and "off" or "on",
+        cfg.dawn == false and "off" or "on", cfg.ony == false and "off" or "on"))
+    RemCheck()
 end

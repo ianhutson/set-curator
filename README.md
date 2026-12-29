@@ -92,6 +92,7 @@ Then restart the game, or type `/reload` if it was already running.
 | `/sc newset <name> [from <set>]` | Make your own set |
 | `/sc delset <set>` | Delete one of your sets |
 | `/sc trinkets on\|off` | Trinkets mode |
+| `/sc remind on\|off` | Dungeon reminders; also `dawn on\|off`, `ony on\|off`, `test strat\|ony\|other` |
 | `/sc equip <set>` | Put a set on from your bags |
 | `/sc bar` | Set buttons: `lock` · `unlock` · `reset` · `hide <set>` · `show <set>` |
 | `/sc bank` | At the bank, move set gear where it belongs |
@@ -122,6 +123,10 @@ SetCurator isn't affiliated with any of these sites. The numbers are their Decem
 ---
 
 ## 📝 Changelog
+
+### 1.1.0
+- Dungeon reminders: entering Stratholme, Scholomance or Naxxramas without your Argent Dawn trinket, or Onyxia's Lair without the Drakefire Amulet, brings up a one-click button to put it on. Entering any other instance with one still equipped offers your set's own trinket or neck back. `/sc remind off` turns it off.
+- The Drakefire Amulet is never marked SELL
 
 ### 1.0.1
 - Right-click the set bar's handle for a new **Settings** button that opens the sets and weights editor
